@@ -141,7 +141,7 @@ def main():
         near(r['ci_low'],differences.mean()-1.96*se,'paired low')
         near(r['ci_high'],differences.mean()+1.96*se,'paired high')
     for name in ['comparison','epsilon','reward_gaps','hoeffding','regret_scaling','exploration_schedules',
-                 'exploration_mechanism']:
+                 'exploration_mechanism','deployment_tradeoff']:
         for suffix in ['png','pdf']:
             path = Path(f'results/figures/{name}.{suffix}')
             assert path.stat().st_size>1000
@@ -161,7 +161,7 @@ def main():
         manifest_path.write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
     else:
         assert json.loads(manifest_path.read_text(encoding='utf-8'))==manifest, 'numerical evidence checksums changed'
-    print(f'PASS {checkpoints_checked} checkpoint metric summaries, paired contrasts, 14 figures, links, documentation, and {len(paths)} evidence checksums')
+    print(f'PASS {checkpoints_checked} checkpoint metric summaries, paired contrasts, 16 figures, links, documentation, and {len(paths)} evidence checksums')
 
 
 if __name__ == '__main__':

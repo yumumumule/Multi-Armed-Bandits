@@ -2,7 +2,9 @@
 import argparse
 import json
 from pathlib import Path
-from src.plotting import comparison, epsilon, gaps, hoeffding, scaling, followup, exploration_mechanism
+from src.plotting import (
+    comparison, deployment_tradeoff, epsilon, exploration_mechanism, followup, gaps, hoeffding, scaling,
+)
 
 
 def main():
@@ -18,7 +20,8 @@ def main():
     scaling(data,figures,config['means'])
     followup(data,figures)
     exploration_mechanism(data,figures,config)
-    print('Regenerated seven PNG and seven PDF figures from saved CSVs.')
+    deployment_tradeoff(data,figures,config)
+    print('Regenerated eight PNG and eight PDF figures from saved CSVs.')
 
 
 if __name__ == '__main__':

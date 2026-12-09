@@ -1,6 +1,6 @@
 """Measure how exploration schedules affect regret components and recommendation error."""
 from .common import arguments, bandit_experiment
-from src.plotting import exploration_mechanism
+from src.plotting import deployment_tradeoff, exploration_mechanism
 
 
 def settings(config):
@@ -15,6 +15,7 @@ def main():
     for name, means, policies in settings(config):
         bandit_experiment(args, config, name, means, policies, diagnostics=True)
     exploration_mechanism(args.output / 'data', args.output / 'figures', config)
+    deployment_tradeoff(args.output / 'data', args.output / 'figures', config)
 
 
 if __name__ == '__main__':
