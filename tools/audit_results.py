@@ -100,6 +100,8 @@ def main():
                 assert pulls.sum()==horizon and np.all(pulls>=0)
                 if policy!='random' and horizon>=len(means):
                     assert np.all(pulls>=1)
+                if policy == 'balanced':
+                    assert pulls.max() - pulls.min() <= 1
                 near(terminal['pseudo_regret'],pulls@gaps,f'{name}/{policy}/{j}: regret identity')
                 near(terminal['optimal_fraction'],pulls[gaps==0].sum()/horizon,f'{name}: optimal fraction')
                 for metric in ['reward','pseudo_regret']:

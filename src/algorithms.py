@@ -32,6 +32,13 @@ class UniformRandom(Policy):
         return (draws[:, 1] * self.n_arms).astype(int)
 
 
+class BalancedAllocation(Policy):
+    """Allocate equally to arms by cycling through them."""
+
+    def select(self, draws):
+        return np.full(self.rows.size, self.rounds % self.n_arms, dtype=np.int64)
+
+
 class EpsilonGreedy(Policy):
     def __init__(self, n_trials, n_arms, epsilon=0.1):
         super().__init__(n_trials, n_arms)
@@ -83,6 +90,8 @@ class UCB1(Policy):
 def make_policy(name, n_trials, n_arms):
     if name == "random":
         return UniformRandom(n_trials, n_arms)
+    if name == "balanced":
+        return BalancedAllocation(n_trials, n_arms)
     if name == "ucb1":
         return UCB1(n_trials, n_arms)
     if name.startswith("decay_"):

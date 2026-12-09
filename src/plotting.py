@@ -15,7 +15,7 @@ FOLLOWUP_LINESTYLES = {"epsilon_0.05":"--", "epsilon_0.1":"--", "decay_1_1":":",
 
 
 def label(name):
-    labels = {"random":"Uniform random", "ucb1":"UCB1", "decay_1_1":"$1/t$",
+    labels = {"random":"Uniform random", "balanced":"Balanced", "ucb1":"UCB1", "decay_1_1":"$1/t$",
               "decay_50_1":"$\\min(1,50/t)$", "decay_1_0.5":"$1/\\sqrt{t}$"}
     if name.startswith("decay_") and name not in labels:
         _, scale, exponent = name.split("_")
@@ -202,9 +202,10 @@ def deployment_tradeoff(data, figures, config):
     fig, (left, right) = plt.subplots(1, 2, figsize=(7.0, 2.55), layout='constrained')
     left.scatter(means, errors, color='#878787', s=17)
     left.plot(means[frontier], errors[frontier], '--', color='#555555', lw=1)
-    options = [('decay_100_1', '$c=100$', '#009E73', (5, -13)),
+    options = [('decay_100_1', '$c=100$', '#009E73', (5, -20)),
                ('epsilon_0.1', 'Fixed 0.10', '#D55E00', (4, 5)),
-               ('ucb1', 'UCB1', '#0072B2', (-36, 7))]
+               ('ucb1', 'UCB1', '#0072B2', (-36, 11)),
+               ('balanced', 'Balanced', '#7851A9', (-42, 6))]
     for name, title, color, offset in options:
         if name in groups:
             i = names.index(name)
@@ -213,7 +214,7 @@ def deployment_tradeoff(data, figures, config):
     left.set(xlabel=f'Mean pilot loss at $T={horizon:,}$', ylabel='Recommendation error (%)')
 
     future = np.linspace(0, 50000, 201)
-    for name, title, color, _ in (options[0], options[2]):
+    for name, title, color, _ in (options[0], options[2], options[3]):
         if name in groups:
             i = names.index(name)
             losses = pilot[i] + future[:, None]*recommendation[i]
@@ -229,7 +230,7 @@ def deployment_tradeoff(data, figures, config):
             if 0 < crossing < future[-1]:
                 position = crossing/1000
                 right.axvline(position, color='#767676', ls=':', lw=1)
-                right.text(position+1.0, .28, f'{position:.1f}k', transform=right.get_xaxis_transform(),
+                right.text(position+1.0, .14, f'{position:.1f}k', transform=right.get_xaxis_transform(),
                            fontsize=8, color='#555555')
     right.set(xlabel='Deployment decisions $H$ (thousands)', ylabel='Mean pilot + deployment loss')
     if right.lines:

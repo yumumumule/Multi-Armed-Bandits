@@ -7,7 +7,8 @@ def settings(config):
     study = config['mechanism']
     policies = [f'decay_{c}_1' for c in study['inverse_time_scales']] + study['comparators']
     yield 'mechanism_wide', config['means'], policies
-    yield 'mechanism_clustered', study['clustered_means'], policies
+    yield 'mechanism_clustered', study['clustered_means'], [*policies, 'balanced']
+    yield 'mechanism_validation', config['means'], ['decay_25_1', 'decay_50_1', 'ucb1']
 
 
 def main():
