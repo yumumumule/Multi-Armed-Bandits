@@ -11,4 +11,12 @@ The default study was executed on 28 October 2026 (Asia/Shanghai), using Python 
 - `python -m tools.build_report --check`: all generated tables in the report and README match the saved results.
 - `python -m tools.audit_results`: checked **376 checkpoint metric summaries**, every trial's final count/regret identity, all 42 exact binomial comparisons, paired uncertainty intervals, ten figure artifacts, local documentation links, and the numerical-evidence checksums.
 
-The full academic report is Markdown. No LaTeX executable was available, so no PDF report is claimed; vector PDF figures are included. The experiments support finite-horizon comparisons and do not establish asymptotic regret theorems empirically.
+The October study is available in Markdown. Its simulations document finite-horizon performance.
+
+## December follow-up
+
+The default study was rerun with the pinned dependencies after adding three diminishing exploration schedules. The follow-up used 300 trials in each of six settings, including the five-arm run through 20,000 rounds and five two-arm runs through 5,000 rounds.
+
+- All 14 unit tests passed, including the diminishing schedule's cap and one-based decision round.
+- The 18 follow-up CSVs matched byte for byte in a separate replay. The 17 baseline CSVs retained their original bytes.
+- The evidence audit checked 1,300 checkpoint summaries, final pull counts and regret identities, 42 binomial tail calculations, paired contrasts, 12 figures, and 35 CSV checksums.

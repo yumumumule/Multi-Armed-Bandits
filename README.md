@@ -1,6 +1,6 @@
 # Exploration vs. Exploitation: A Probabilistic Study of Multi-Armed Bandits
 
-A reproducible **ESTR2018: Probability for Engineers** course project at The Chinese University of Hong Kong. It studies how Hoeffding's inequality supports efficient exploration in stationary Bernoulli bandits and compares fixed-ε greedy with UCB1 using theory and actual simulations.
+A reproducible **ESTR2018: Probability for Engineers** course project at The Chinese University of Hong Kong. It studies how Hoeffding's inequality supports efficient exploration in stationary Bernoulli bandits and compares fixed and diminishing ε-greedy with UCB1.
 
 ## Research question and model
 
@@ -14,11 +14,12 @@ Implemented from scratch with NumPy:
 
 - **Uniform random:** a baseline with exact expected regret TΣᵢΔᵢ/K.
 - **Fixed-ε greedy:** explores uniformly with probability ε and otherwise maximizes the empirical mean.
+- **Diminishing-ε greedy:** uses the same rule with ε equal to 1/t, min(1, 50/t), or 1/√t.
 - **UCB1:** selects the largest index below, with natural logarithms and counts taken before round t.
 
 $$\widehat\mu_i+\sqrt{\frac{2\ln t}{N_i(t)}}.$$
 
-Both learning policies pull each arm once in random order and break ties uniformly. The [full report](report/report.md) derives the bonus from Hoeffding concentration, addresses adaptive sampling, and explains
+All learning policies pull each arm once in random order and break ties uniformly. The [original study](report/report.md) derives the bonus from Hoeffding concentration, addresses adaptive sampling, and explains
 
 $$R_{\mathrm{UCB1}}(T)\leq8\sum_{i:\Delta_i>0}\frac{\ln T}{\Delta_i}+
 \left(1+\frac{\pi^2}{3}\right)\sum_{i:\Delta_i>0}\Delta_i.$$
@@ -36,6 +37,7 @@ The defaults use seed **2018**, **300 independent trials**, and **5,000 rounds**
 | Reward gaps | Easy [0.2, 0.8] versus difficult [0.49, 0.51] |
 | Hoeffding deviation probabilities | Two means, seven sample sizes, three thresholds; 100,000 replications per cell |
 | Regret scaling | Eight configured horizons from 100 to 20,000; repeated maximum-horizon paths |
+| Exploration schedule follow-up | Seven policies in the five-arm setting through 20,000 rounds and five two-arm settings through 5,000 rounds |
 
 Main comparison at T = 5,000; brackets are approximate **pointwise 95% Monte Carlo confidence intervals** based on independent trial values:
 
@@ -53,7 +55,9 @@ UCB1 gives the lowest final mean regret in the main comparison. Among the five �
 
 ![Regret scaling](results/figures/regret_scaling.png)
 
-The scaling results are consistent with UCB1's theoretical advantage over fixed exploration, but a finite simulation cannot establish asymptotic order. The [report](report/report.md) includes all five experiments, paired uncertainty intervals, exact binomial concentration probabilities, and limitations.
+The scaling results are consistent with UCB1's theoretical advantage over fixed exploration. The [original study](report/report.md) contains the five baseline experiments, paired uncertainty intervals, and exact binomial concentration probabilities. The follow-up adds three diminishing schedules, a four-point gap sweep at midpoint 0.50, and a same-gap pair at midpoint 0.05. The [data guide](results/README.md) describes the saved follow-up evidence.
+
+![Diminishing exploration and regret per round](results/figures/exploration_schedules.png)
 
 ## Installation
 
@@ -92,6 +96,7 @@ python -m experiments.epsilon_analysis
 python -m experiments.reward_gap_analysis
 python -m experiments.hoeffding_verification
 python -m experiments.regret_scaling
+python -m experiments.followup
 ```
 
 Each experiment accepts `--config`, `--seed`, `--trials`, and `--output`. For example, a separate run without replacing committed evidence:
@@ -127,10 +132,10 @@ config.json                  Default experiment settings
 requirements*.txt            Scientific dependencies and resolved environment
 src/
   bandit.py                  Bernoulli environment and potential reward streams
-  algorithms.py              Random, fixed-ε greedy, UCB1
+  algorithms.py              Random, fixed and diminishing ε-greedy, UCB1
   simulation.py              Independent streams, trial accounting, CSV output
   plotting.py                Figures from saved data
-experiments/                 Five experiments and run_all entry point
+experiments/                 Baseline experiments, schedule follow-up, and run_all
 results/
   data/                      CSV summaries, trial checkpoints, final counts
   figures/                   300 dpi PNG and vector PDF figures
@@ -138,10 +143,10 @@ results/
   manifest.json              Checksums of default numerical evidence
 tests/test_bandits.py        Meaningful unit and integration tests
 tools/                       Data audit, documentation generation, replotting
-report/report.md             Complete academic report
+report/report.md             Original study and baseline results
 ```
 
-The complete report is Markdown because no LaTeX engine was available. Figure PDFs are included. The project uses the [MIT license](LICENSE).
+Figure PDFs are included. The project uses the [MIT license](LICENSE).
 
 ## References
 

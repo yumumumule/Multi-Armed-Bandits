@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 from src.bandit import BernoulliBandit
-from src.algorithms import EpsilonGreedy, UCB1, UniformRandom, random_argmax
+from src.algorithms import EpsilonGreedy, UCB1, UniformRandom, make_policy, random_argmax
 from src.simulation import simulate, seed_sequence, mean_ci, wilson_interval
 from experiments.hoeffding_verification import exact_probability
 
@@ -77,6 +77,21 @@ class PolicyTests(unittest.TestCase):
         p = UniformRandom(20000,4)
         a = p.select(rng.random((20000,3)))
         self.assertTrue(np.all(np.abs(np.bincount(a)/20000-.25)<.015))
+
+    def test_diminishing_epsilon_uses_upcoming_round_and_caps_probability(self):
+        draws = np.array([[.501,.1,.5]])
+        policy = make_policy('decay_50_1', 1, 2)
+        policy.means[:] = [.2,.8]
+        policy.rounds = 2
+        self.assertEqual(policy.exploration_probability(), 1)
+        self.assertEqual(policy.select(draws)[0], 0)
+        policy.rounds = 98
+        self.assertEqual(policy.select(draws)[0], 0)
+        policy.rounds = 99
+        self.assertEqual(policy.select(draws)[0], 1)
+        policy = make_policy('decay_1_0.5', 1, 2)
+        policy.rounds = 15
+        self.assertEqual(policy.exploration_probability(), .25)
 
 
 class SimulationTests(unittest.TestCase):

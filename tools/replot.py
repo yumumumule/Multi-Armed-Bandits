@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from src.plotting import comparison, epsilon, gaps, hoeffding, scaling
+from src.plotting import comparison, epsilon, gaps, hoeffding, scaling, followup
 
 
 def main():
@@ -16,7 +16,8 @@ def main():
     gaps(data,figures)
     hoeffding(data,figures)
     scaling(data,figures,config['means'])
-    print('Regenerated five PNG and five PDF figures from saved CSVs.')
+    followup(data,figures)
+    print('Regenerated six PNG and six PDF figures from saved CSVs.')
 
 
 if __name__ == '__main__':

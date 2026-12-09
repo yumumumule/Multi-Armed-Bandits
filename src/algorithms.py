@@ -39,6 +39,9 @@ class EpsilonGreedy(Policy):
             raise ValueError("epsilon must lie in [0, 1]")
         self.epsilon = epsilon
 
+    def exploration_probability(self):
+        return self.epsilon
+
     def select(self, draws):
         # Forced initialization avoids silently assigning unobserved arms mean 0.
         # Randomize its order to avoid systematically favoring an arm label.
@@ -46,7 +49,21 @@ class EpsilonGreedy(Policy):
             return random_argmax((self.counts == 0).astype(float), draws[:, 2])
         greedy = random_argmax(self.means, draws[:, 2])
         explore = (draws[:, 1] * self.n_arms).astype(int)
-        return np.where(draws[:, 0] < self.epsilon, explore, greedy)
+        return np.where(draws[:, 0] < self.exploration_probability(), explore, greedy)
+
+
+class DiminishingEpsilonGreedy(EpsilonGreedy):
+    def __init__(self, n_trials, n_arms, scale, exponent):
+        super().__init__(n_trials, n_arms)
+        if not np.isfinite(scale) or scale <= 0:
+            raise ValueError("scale must be positive and finite")
+        if not np.isfinite(exponent) or not 0 < exponent <= 1:
+            raise ValueError("exponent must lie in (0, 1]")
+        self.scale = scale
+        self.exponent = exponent
+
+    def exploration_probability(self):
+        return min(1.0, self.scale / (self.rounds + 1) ** self.exponent)
 
 
 class UCB1(Policy):
@@ -68,6 +85,9 @@ def make_policy(name, n_trials, n_arms):
         return UniformRandom(n_trials, n_arms)
     if name == "ucb1":
         return UCB1(n_trials, n_arms)
+    if name.startswith("decay_"):
+        _, scale, exponent = name.split("_")
+        return DiminishingEpsilonGreedy(n_trials, n_arms, float(scale), float(exponent))
     if name.startswith("epsilon_"):
         return EpsilonGreedy(n_trials, n_arms, float(name.split("_", 1)[1]))
     raise ValueError(f"unknown policy: {name}")

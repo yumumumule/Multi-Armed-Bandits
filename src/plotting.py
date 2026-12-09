@@ -8,12 +8,19 @@ from .simulation import read_csv
 
 COLORS = {"random":"#666666", "ucb1":"#0072B2", "epsilon_0.1":"#D55E00",
           "epsilon_0.01":"#009E73", "epsilon_0.05":"#CC79A7",
-          "epsilon_0.2":"#E69F00", "epsilon_0.5":"#56B4E9"}
+          "epsilon_0.2":"#E69F00", "epsilon_0.5":"#56B4E9", "decay_1_1":"#555555",
+          "decay_50_1":"#009E73", "decay_1_0.5":"#7851A9"}
+FOLLOWUP_LINESTYLES = {"epsilon_0.05":"--", "epsilon_0.1":"--", "decay_1_1":":",
+                       "decay_50_1":"-."}
 
 
 def label(name):
-    return {"random":"Uniform random", "ucb1":"UCB1"}.get(
-        name, f"$\\epsilon$-greedy ({name.removeprefix('epsilon_')})")
+    labels = {"random":"Uniform random", "ucb1":"UCB1", "decay_1_1":"$1/t$",
+              "decay_50_1":"$\\min(1,50/t)$", "decay_1_0.5":"$1/\\sqrt{t}$"}
+    if name.startswith("decay_") and name not in labels:
+        _, scale, exponent = name.split("_")
+        return f"$\\min(1,{scale}/t^{{{exponent}}})$"
+    return labels.get(name, f"$\\epsilon$-greedy ({name.removeprefix('epsilon_')})")
 
 
 def style():
@@ -31,7 +38,7 @@ def save(fig, folder, name):
     plt.close(fig)
 
 
-def curve(ax, rows, metric, logx=False, normalize=False):
+def curve(ax, rows, metric, logx=False, normalize=False, linestyles=None):
     for policy in dict.fromkeys(r["policy"] for r in rows):
         selected = [r for r in rows if r["policy"] == policy and r["metric"] == metric]
         selected.sort(key=lambda r:int(r["t"]))
@@ -40,8 +47,9 @@ def curve(ax, rows, metric, logx=False, normalize=False):
         y = np.array([float(r["mean"]) for r in selected])/scale
         lo = np.array([float(r["ci_low"]) for r in selected])/scale
         hi = np.array([float(r["ci_high"]) for r in selected])/scale
-        ax.plot(t, y, color=COLORS[policy], label=label(policy), lw=1.7)
-        ax.fill_between(t, lo, hi, color=COLORS[policy], alpha=0.15, linewidth=0)
+        linestyle = (linestyles or {}).get(policy, '-')
+        line, = ax.plot(t, y, color=COLORS.get(policy), label=label(policy), lw=1.7, ls=linestyle)
+        ax.fill_between(t, lo, hi, color=line.get_color(), alpha=0.15, linewidth=0)
     if logx:
         ax.set_xscale("log")
     ax.set_xlabel("Round, $t$")
@@ -129,3 +137,22 @@ def scaling(data, figures, means):
     axes[0].legend(fontsize=8)
     axes[2].legend(fontsize=8)
     save(fig, figures, "regret_scaling")
+
+
+def followup(data, figures):
+    style()
+    all_rows = read_csv(Path(data) / 'followup_main_curves.csv')
+    rows = [r for r in all_rows if r['policy'] != 'random' and int(r['t']) >= 100]
+    if not rows:
+        rows = all_rows
+    fig, axes = plt.subplots(1, 2, figsize=(7.1, 3.0), layout='constrained')
+    for ax, normalize, ylabel in zip(axes, (False, True),
+                                    ('Mean cumulative pseudo-regret', 'Mean pseudo-regret per round')):
+        curve(ax, rows, 'pseudo_regret', logx=True, normalize=normalize,
+              linestyles=FOLLOWUP_LINESTYLES)
+        ax.set_xlabel('Horizon, $T$')
+        ax.set_ylabel(ylabel)
+        ax.set_yscale('log')
+    fig.legend(loc='outside lower center', ncol=3, fontsize=8.5,
+               handles=axes[0].lines)
+    save(fig, figures, 'exploration_schedules')
