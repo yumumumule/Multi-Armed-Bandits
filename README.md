@@ -38,6 +38,7 @@ The defaults use seed **2018**, **300 independent trials**, and **5,000 rounds**
 | Hoeffding deviation probabilities | Two means, seven sample sizes, three thresholds; 100,000 replications per cell |
 | Regret scaling | Eight configured horizons from 100 to 20,000; repeated maximum-horizon paths |
 | Exploration schedule follow-up | Seven policies in the five-arm setting through 20,000 rounds and five two-arm settings through 5,000 rounds |
+| Exploration mechanism and final choice | Six inverse-time coefficients and five reference policies in two five-arm settings, with branch-level regret and terminal recommendation diagnostics |
 
 Main comparison at T = 5,000; brackets are approximate **pointwise 95% Monte Carlo confidence intervals** based on independent trial values:
 
@@ -58,6 +59,8 @@ UCB1 gives the lowest final mean regret in the main comparison. Among the five Î
 The scaling results are consistent with UCB1's theoretical advantage over fixed exploration. The [original study](report/report.md) contains the five baseline experiments, paired uncertainty intervals, and exact binomial concentration probabilities. The follow-up adds three diminishing schedules, a four-point gap sweep at midpoint 0.50, and a same-gap pair at midpoint 0.05. The [data guide](results/README.md) describes the saved follow-up evidence.
 
 ![Diminishing exploration and regret per round](results/figures/exploration_schedules.png)
+
+The mechanism experiment decomposes regret into initialization, uniform exploration, and greedy allocation losses. It also records early estimate rankings and evaluates the final empirical recommendation separately from cumulative reward. [Diagnostic fields and reproducibility details](results/README.md).
 
 ## Installation
 
@@ -85,6 +88,7 @@ Run these commands **from the repository root**, after installation:
 python -m unittest discover -s tests -v
 python -m experiments.run_all
 python -m tools.build_report
+python -m tools.build_submission
 python -m tools.audit_results
 ```
 
@@ -97,6 +101,7 @@ python -m experiments.reward_gap_analysis
 python -m experiments.hoeffding_verification
 python -m experiments.regret_scaling
 python -m experiments.followup
+python -m experiments.exploration_mechanism
 ```
 
 Each experiment accepts `--config`, `--seed`, `--trials`, and `--output`. For example, a separate run without replacing committed evidence:

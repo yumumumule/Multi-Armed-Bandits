@@ -96,6 +96,30 @@
         0.2
       ],
       "replications": 100000
+    },
+    "mechanism": {
+      "inverse_time_scales": [
+        1,
+        5,
+        10,
+        25,
+        50,
+        100
+      ],
+      "comparators": [
+        "epsilon_0.01",
+        "epsilon_0.05",
+        "epsilon_0.1",
+        "decay_1_0.5",
+        "ucb1"
+      ],
+      "clustered_means": [
+        0.62,
+        0.64,
+        0.66,
+        0.68,
+        0.7
+      ]
     }
   },
   "python": "3.12.9",

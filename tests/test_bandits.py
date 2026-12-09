@@ -95,6 +95,26 @@ class PolicyTests(unittest.TestCase):
 
 
 class SimulationTests(unittest.TestCase):
+    def test_regret_component_diagnostics_preserve_policy_paths(self):
+        params = ([0., 1.], ['epsilon_0', 'epsilon_1', 'ucb1'], 20, 5, 42, 'diagnostics', [1, 2])
+        curves, raw, counts = simulate(*params)
+        measured_curves, measured, measured_counts = simulate(*params, diagnostics=True)
+        self.assertEqual((curves, counts), (measured_curves, measured_counts))
+        for baseline, row in zip(raw, measured):
+            self.assertEqual(baseline, {key: row[key] for key in baseline})
+            if row['t'] == 1:
+                self.assertIsNone(row['recommendation_error'])
+            else:
+                self.assertEqual(row['recommendation_error'], 0)
+                self.assertEqual(row['recommendation_regret'], 0)
+                if row['policy'] == 'epsilon_1':
+                    self.assertEqual(row['exploration_regret'], row['pseudo_regret'] - 1)
+                    self.assertEqual(row['exploitation_regret'], 0)
+                elif row['policy'] == 'epsilon_0':
+                    self.assertEqual(row['exploration_regret'], 0)
+                else:
+                    self.assertIsNone(row['exploration_regret'])
+
     def test_pathwise_regret_reward_and_repeatability(self):
         a, raw, counts = simulate([0.,1.],['ucb1'],100,5,42,'test',[10])
         a2,raw2,counts2 = simulate([0.,1.],['ucb1'],100,5,42,'test',[10])

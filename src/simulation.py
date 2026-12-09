@@ -3,7 +3,7 @@ import csv
 import hashlib
 from pathlib import Path
 import numpy as np
-from .algorithms import make_policy
+from .algorithms import EpsilonGreedy, make_policy
 from .bandit import BernoulliBandit
 
 
@@ -54,18 +54,21 @@ def read_csv(path):
         return list(csv.DictReader(f))
 
 
-def simulate(means, policies, horizon, trials, seed, experiment, checkpoints=()):
+def simulate(means, policies, horizon, trials, seed, experiment, checkpoints=(), *, diagnostics=False):
     """Run horizon prefixes with shared arm/pull reward tables across policies.
 
     Stream identities include experiment and trial, plus policy for decisions.
     Each trial has its own generator. A policy never consumes environment RNG.
     Saves trial-level checkpoint values and aggregate learning curves.
+    Optional checkpoint diagnostics use the same decisions and reward draws.
     """
     if horizon < 1 or trials < 2:
         raise ValueError("positive horizon and at least two trials required")
     bandit = BernoulliBandit(tuple(means))
     k = len(means)
     rows = np.arange(trials)
+    best_arms = bandit.gaps == 0
+    initialization_cost = bandit.gaps.sum()
     tables = np.stack([bandit.reward_table(horizon, seed_sequence(seed, experiment, "reward", j))
                        for j in range(trials)])
     checkpoints = sorted(set([horizon, *[int(t) for t in checkpoints if 1 <= t <= horizon]]))
@@ -82,14 +85,21 @@ def simulate(means, policies, horizon, trials, seed, experiment, checkpoints=())
         regret_total = np.zeros(trials)
         optimal_total = np.zeros(trials)
         optimal_history = np.zeros((trials, horizon), dtype=bool)
+        track_exploration = diagnostics and isinstance(policy, EpsilonGreedy)
+        exploration_cost = np.zeros(trials) if track_exploration else None
         for step in range(horizon):
             t = step + 1
-            arms = policy.select(draws[:, step, :])
+            round_draws = draws[:, step, :]
+            arms = policy.select(round_draws)
             rewards = tables[rows, arms, policy.counts[rows, arms]].astype(float)
+            gaps = bandit.gaps[arms]
+            if track_exploration and t > k:
+                explore = round_draws[:, 0] < policy.exploration_probability()
+                exploration_cost += gaps * explore
             policy.update(arms, rewards)
             reward_total += rewards
-            regret_total += bandit.gaps[arms]
-            optimal = bandit.gaps[arms] == 0
+            regret_total += gaps
+            optimal = best_arms[arms]
             optimal_total += optimal
             optimal_history[:, step] = optimal
             if t in curve_times:
@@ -100,9 +110,28 @@ def simulate(means, policies, horizon, trials, seed, experiment, checkpoints=())
                     aggregate.append(dict(experiment=experiment, policy=name, t=t,
                                           metric=metric, trials=trials, **mean_ci(values)))
                 if t in checkpoints:
+                    diagnostic_values = {}
+                    if diagnostics:
+                        diagnostic_values = dict.fromkeys(('optimal_outranked', 'recommendation_error',
+                                                           'recommendation_regret', 'exploration_regret',
+                                                           'exploitation_regret'))
+                    if diagnostics and t >= k:
+                        leaders = policy.means == policy.means.max(axis=1, keepdims=True)
+                        n_leaders = leaders.sum(axis=1)
+                        optimal_leaders = leaders[:, best_arms].sum(axis=1)
+                        diagnostic_values = {
+                            'optimal_outranked': optimal_leaders == 0,
+                            'recommendation_error': 1 - optimal_leaders / n_leaders,
+                            'recommendation_regret': (leaders @ bandit.gaps) / n_leaders,
+                            'exploration_regret': exploration_cost,
+                            'exploitation_regret': (np.maximum(0, regret_total - initialization_cost - exploration_cost)
+                                                    if track_exploration else None),
+                        }
                     for j in range(trials):
+                        extra = {key: float(v[j]) if v is not None else None
+                                 for key, v in diagnostic_values.items()}
                         raw.append(dict(experiment=experiment, policy=name, trial=j, t=t,
-                                        **{metric: float(v[j]) for metric,v in metrics.items()}))
+                                        **{metric: float(v[j]) for metric,v in metrics.items()}, **extra))
         for j in range(trials):
             for arm in range(k):
                 counts.append(dict(experiment=experiment, policy=name, trial=j, arm=arm,

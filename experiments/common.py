@@ -36,11 +36,11 @@ def metadata(args, config, name):
         json.dumps(payload, indent=2)+"\n", encoding="utf-8")
 
 
-def bandit_experiment(args, config, name, means, policies, horizon=None, checkpoints=()):
+def bandit_experiment(args, config, name, means, policies, horizon=None, checkpoints=(), *, diagnostics=False):
     horizon = horizon or config['horizon']
     checkpoints = sorted(set([100,500,1000,2000,5000,*checkpoints]))
     curves, trials, counts = simulate(means, policies, horizon, config['trials'],
-                                      config['seed'], name, checkpoints)
+                                      config['seed'], name, checkpoints, diagnostics=diagnostics)
     data = args.output/"data"
     for suffix, rows in [("curves",curves),("trials",trials),("counts",counts)]:
         write_csv(data/f"{name}_{suffix}.csv", rows)

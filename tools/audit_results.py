@@ -10,6 +10,7 @@ import sys
 import numpy as np
 from src.simulation import read_csv
 from experiments.followup import settings
+from experiments.exploration_mechanism import settings as mechanism_settings
 
 
 def near(actual, expected, label):
@@ -31,6 +32,8 @@ def main():
         'scaling': (config['means'],config['comparison_policies'],max(config['scaling_horizons']))}
     expected.update((name, (means, config['followup']['policies'], horizon))
                     for name, means, horizon, _ in settings(config))
+    expected.update((name, (means, policies, config['horizon']))
+                    for name, means, policies in mechanism_settings(config))
     n = config['trials']
     all_raw = {}
     checkpoints_checked = 0
@@ -55,6 +58,30 @@ def main():
             for t in times:
                 rows = [r for r in selected if int(r['t'])==t]
                 assert {int(r['trial']) for r in rows}==set(range(n))
+                if name.startswith('mechanism_') and t >= len(means):
+                    for row in rows:
+                        error = float(row['recommendation_error'])
+                        outranked = float(row['optimal_outranked'])
+                        simple_regret = float(row['recommendation_regret'])
+                        assert 0 <= error <= 1 and outranked == (error == 1)
+                        assert 0 <= simple_regret <= error*gaps.max() + 1e-12
+                        positive_gaps = gaps[gaps > 0]
+                        if positive_gaps.size:
+                            assert simple_regret >= error*positive_gaps.min() - 1e-12
+                    if policy.startswith(('decay_', 'epsilon_')):
+                        direct = np.array([float(r['exploration_regret']) for r in rows])
+                        exploit = np.array([float(r['exploitation_regret']) for r in rows])
+                        assert np.all(direct >= 0) and np.all(exploit >= 0)
+                        np.testing.assert_allclose(direct + exploit + gaps.sum(),
+                                                   [float(r['pseudo_regret']) for r in rows], atol=1e-8)
+                        if policy.startswith('decay_'):
+                            _, scale, exponent = policy.split('_')
+                            total_probability = sum(min(1, float(scale)/s**float(exponent))
+                                                    for s in range(len(means)+1, t+1))
+                        else:
+                            total_probability = float(policy.split('_')[1]) * (t-len(means))
+                        assert abs(direct.mean() - gaps.mean()*total_probability) <= (
+                            6*direct.std(ddof=1)/math.sqrt(n) + 1e-8)
                 for metric in ['reward','pseudo_regret','optimal_fraction','recent_optimal_fraction']:
                     values = np.array([float(r[metric]) for r in rows])
                     assert np.all(values>=0)
@@ -113,7 +140,8 @@ def main():
         near(r['se'],se,'paired SE')
         near(r['ci_low'],differences.mean()-1.96*se,'paired low')
         near(r['ci_high'],differences.mean()+1.96*se,'paired high')
-    for name in ['comparison','epsilon','reward_gaps','hoeffding','regret_scaling','exploration_schedules']:
+    for name in ['comparison','epsilon','reward_gaps','hoeffding','regret_scaling','exploration_schedules',
+                 'exploration_mechanism']:
         for suffix in ['png','pdf']:
             path = Path(f'results/figures/{name}.{suffix}')
             assert path.stat().st_size>1000
@@ -123,6 +151,7 @@ def main():
             if not target.startswith(('http://','https://','#')):
                 assert (document.parent/target).is_file(), f'broken link: {document}: {target}'
     subprocess.run([sys.executable,'-m','tools.build_report','--check'],check=True)
+    subprocess.run([sys.executable,'-m','tools.build_submission','--check'],check=True)
     # Environment metadata deliberately varies across operating systems and
     # Python versions; only numerical CSV evidence must retain identical bytes.
     paths = sorted(Path('results/data').glob('*.csv'))
@@ -132,7 +161,7 @@ def main():
         manifest_path.write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
     else:
         assert json.loads(manifest_path.read_text(encoding='utf-8'))==manifest, 'numerical evidence checksums changed'
-    print(f'PASS {checkpoints_checked} checkpoint metric summaries, paired contrasts, 12 figures, links, documentation, and {len(paths)} evidence checksums')
+    print(f'PASS {checkpoints_checked} checkpoint metric summaries, paired contrasts, 14 figures, links, documentation, and {len(paths)} evidence checksums')
 
 
 if __name__ == '__main__':

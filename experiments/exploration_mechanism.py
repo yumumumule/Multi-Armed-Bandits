@@ -1,0 +1,21 @@
+"""Measure how exploration schedules affect regret components and recommendation error."""
+from .common import arguments, bandit_experiment
+from src.plotting import exploration_mechanism
+
+
+def settings(config):
+    study = config['mechanism']
+    policies = [f'decay_{c}_1' for c in study['inverse_time_scales']] + study['comparators']
+    yield 'mechanism_wide', config['means'], policies
+    yield 'mechanism_clustered', study['clustered_means'], policies
+
+
+def main():
+    args, config = arguments(__doc__)
+    for name, means, policies in settings(config):
+        bandit_experiment(args, config, name, means, policies, diagnostics=True)
+    exploration_mechanism(args.output / 'data', args.output / 'figures', config)
+
+
+if __name__ == '__main__':
+    main()

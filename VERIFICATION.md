@@ -20,3 +20,9 @@ The default study was rerun with the pinned dependencies after adding three dimi
 - All 14 unit tests passed, including the diminishing schedule's cap and one-based decision round.
 - The 18 follow-up CSVs matched byte for byte in a separate replay. The 17 baseline CSVs retained their original bytes.
 - The evidence audit checked 1,300 checkpoint summaries, final pull counts and regret identities, 42 binomial tail calculations, paired contrasts, 12 figures, and 35 CSV checksums.
+
+## Final revision
+
+- All 15 unit tests passed. The new diagnostic test verifies that recording regret components leaves action paths unchanged and correctly attributes loss at the extreme exploration probabilities.
+- In a separate replay, all 34 earlier simulation CSVs and six new mechanism CSVs matched byte for byte. The paired contrast CSV was checked against checkpoint trials.
+- The evidence audit verified 1,740 checkpoint summaries, regret component identities and exploration expectations, recommendation diagnostics, 42 Hoeffding cells, 14 figure artifacts, generated LaTeX tables, and all 41 CSV checksums.

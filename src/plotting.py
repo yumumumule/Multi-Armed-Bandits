@@ -4,7 +4,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from .simulation import read_csv
+from .simulation import mean_ci, read_csv
 
 COLORS = {"random":"#666666", "ucb1":"#0072B2", "epsilon_0.1":"#D55E00",
           "epsilon_0.01":"#009E73", "epsilon_0.05":"#CC79A7",
@@ -19,6 +19,8 @@ def label(name):
               "decay_50_1":"$\\min(1,50/t)$", "decay_1_0.5":"$1/\\sqrt{t}$"}
     if name.startswith("decay_") and name not in labels:
         _, scale, exponent = name.split("_")
+        if float(exponent) == 1:
+            return f"$\\min(1,{scale}/t)$"
         return f"$\\min(1,{scale}/t^{{{exponent}}})$"
     return labels.get(name, f"$\\epsilon$-greedy ({name.removeprefix('epsilon_')})")
 
@@ -156,3 +158,26 @@ def followup(data, figures):
     fig.legend(loc='outside lower center', ncol=3, fontsize=8.5,
                handles=axes[0].lines)
     save(fig, figures, 'exploration_schedules')
+
+
+def exploration_mechanism(data, figures, config):
+    style()
+    scales = config['mechanism']['inverse_time_scales']
+    horizon = config['horizon']
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.35), layout='constrained', sharey=True)
+    for ax, name, title in zip(axes, ('wide', 'clustered'), ('Widely spaced means', 'Clustered means')):
+        rows = [r for r in read_csv(Path(data) / f'mechanism_{name}_trials.csv') if int(r['t']) == horizon]
+        groups = [[r for r in rows if r['policy'] == f'decay_{c}_1'] for c in scales]
+        direct = [np.mean([float(r['exploration_regret']) for r in group]) for group in groups]
+        exploit = [np.mean([float(r['exploitation_regret']) for r in group]) for group in groups]
+        total = [mean_ci([float(r['pseudo_regret']) for r in group]) for group in groups]
+        x = np.arange(len(scales))
+        ax.bar(x, direct, color='#0072B2', label='Uniform exploration')
+        ax.bar(x, exploit, bottom=direct, color='#E69F00', label='Greedy allocation')
+        ax.errorbar(x, [r['mean'] for r in total], yerr=[1.96*r['se'] for r in total],
+                    fmt='o', ms=2.5, color='#222222', capsize=3, label='Total (95% CI)')
+        ax.set(xticks=x, xticklabels=scales, title=title, xlabel='Coefficient $c$ in $\\min(1,c/t)$')
+    axes[0].set_ylabel('Mean pseudo-regret')
+    handles, labels = axes[1].get_legend_handles_labels()
+    fig.legend(handles, labels, loc='outside lower center', ncol=3, fontsize=8.5)
+    save(fig, figures, 'exploration_mechanism')
