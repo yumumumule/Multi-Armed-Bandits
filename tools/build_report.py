@@ -3,11 +3,20 @@ import argparse
 import re
 from pathlib import Path
 import numpy as np
-from src.simulation import read_csv, mean_ci, write_csv
+from src.simulation import read_csv, mean_ci, wilson_interval, write_csv
+from tools.build_submission import groups, metric as values_for
 
 
 def policy_label(name):
-    return {'random':'Uniform random','ucb1':'UCB1'}.get(name, f"ε-greedy ({name.removeprefix('epsilon_')})")
+    if name.startswith('decay_'):
+        _, scale, power = name.split('_')
+        if power == '1':
+            return '1/t' if scale == '1' else f'min(1, {scale}/t)'
+        if name == 'decay_1_0.5':
+            return '1/√t'
+        return f'min(1, {scale}/t^{power})'
+    return {'random':'Uniform random','ucb1':'UCB1','balanced':'Balanced'}.get(
+        name, f"ε-greedy ({name.removeprefix('epsilon_')})")
 
 
 def interval(values, digits=2):
@@ -32,6 +41,53 @@ def section(path, name, content, check):
             raise AssertionError(f"stale generated results in {path}; run python -m tools.build_report")
     else:
         path.write_text(updated,encoding='utf-8')
+
+
+def study_tables(data, check):
+    """Use the same checkpoint groups as the LaTeX tables, including validation."""
+    def publish(name, headers, rows):
+        section(Path('report/README.md'), name, table(headers, rows), check)
+
+    main = groups(data / 'followup_main_trials.csv')
+    rows = []
+    for policy in dict.fromkeys(p for p, _ in main):
+        means = [values_for(main[policy, t], 'pseudo_regret').mean() for t in (100, 5000, 20000)]
+        rows.append([policy_label(policy), *(f'{v:.1f}' for v in means), f'{means[-1]/200:.2f}'])
+    publish('horizon', ['Policy', 'T = 100', 'T = 5,000', 'T = 20,000', 'Per 100 at 20,000'], rows)
+
+    rows = []
+    for name in ('gap002', 'gap010', 'gap030', 'gap060', 'low002'):
+        prefix = f'followup_{name}'
+        means = sorted({float(r['mean']) for r in read_csv(data / f'{prefix}_counts.csv')})
+        trial = groups(data / f'{prefix}_trials.csv')
+        cells = [f'({means[0]:.2f}, {means[1]:.2f})']
+        for policy in ('epsilon_0.1', 'decay_50_1', 'decay_1_0.5', 'ucb1'):
+            sample = trial[policy, 5000]
+            loss = values_for(sample, 'pseudo_regret').mean()
+            share = values_for(sample, 'recent_optimal_fraction').mean()
+            cells.append(f'{loss:.1f} / {share:.1%}')
+        rows.append(cells)
+    publish('gaps', ['Means', 'Fixed 0.10', 'min(1, 50/t)', '1/√t', 'UCB1'], rows)
+
+    for setting in ('wide', 'validation', 'clustered'):
+        rows = []
+        for (policy, t), sample in groups(data / f'mechanism_{setting}_trials.csv').items():
+            if t != 5000:
+                continue
+            loss = values_for(sample, 'pseudo_regret')
+            cells = [policy_label(policy), interval(loss, 1)]
+            if setting == 'clustered':
+                error = values_for(sample, 'recommendation_error').mean()
+                simple = values_for(sample, 'recommendation_regret').mean()
+                cells.extend([f'{error:.1%}', f'{simple:.5f}'])
+            else:
+                count = int((loss > 200).sum())
+                lo, hi = wilson_interval(count, len(loss))
+                cells.extend([f'{count}/{len(loss)}', f'[{lo:.1%}, {hi:.1%}]'])
+            rows.append(cells)
+        metrics = (['Error rate', 'Simple regret'] if setting == 'clustered'
+                   else ['G > 200', 'Wilson 95% CI'])
+        publish(setting, ['Policy', 'Mean loss [95% CI]', *metrics], rows)
 
 
 def main():
@@ -83,8 +139,8 @@ def main():
     if not args.check:
         write_csv(data/'paired_differences.csv',paired)
     for name,content in [('comparison',comparison),('epsilon',epsilon),('gaps',gap),('hoeffding',hoeffding),('scaling',scaling),('paired',paired_table)]:
-        section(Path('report/report.md'),name,content,args.check)
-    section(Path('README.md'),'comparison',comparison,args.check)
+        section(Path('report/baseline.md'),name,content,args.check)
+    study_tables(data, args.check)
     print('Documentation numerical sections match saved trial data.' if args.check else 'Documentation numerical sections regenerated.')
 
 

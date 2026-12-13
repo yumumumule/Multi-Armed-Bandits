@@ -1,4 +1,6 @@
-# Exploration vs. Exploitation: A Probabilistic Study of Multi-Armed Bandits
+# Baseline study of fixed exploration and UCB1
+
+This earlier study uses its own experiment numbering and random streams. See the [final study results](README.md) for diminishing exploration, independent validation and deployment.
 
 **ESTR2018: Probability for Engineers — The Chinese University of Hong Kong**
 
@@ -242,8 +244,6 @@ The unit tests check Bernoulli boundaries and frequencies, input validation, inc
 Finite horizons and a small set of stationary environments limit external validity. Three hundred trials estimate means reasonably but cannot characterize extremely rare catastrophic learning paths precisely; ε = 0.01 shows why medians and upper quantiles are useful alongside means. Normal intervals are approximations and can have imperfect coverage for skewed distributions; no simultaneous inference is claimed. Overlapping trailing windows smooth frequency estimates and create temporal dependence. Shared random numbers help paired comparison but do not guarantee variance reduction for every policy pair.
 
 Hoeffding experiments use 100,000 replications per cell and cannot resolve arbitrarily small tail probabilities. Their exact binomial calculations help distinguish this sampling limit from a zero true probability. Decimal boundary tolerance is recorded explicitly. We do not test nonstationarity, dependence, heavy-tailed rewards, large action sets, or best-arm identification stopping rules. UCB1 uses a distribution-agnostic bound rather than a tighter Bernoulli-specific index. No claim of optimal finite-horizon performance or asymptotically optimal constants is made.
-
-No LaTeX engine was found in the working environment. The complete report is supplied in Markdown, and all scientific figures also have vector PDF exports.
 
 ## 9. Conclusion
 

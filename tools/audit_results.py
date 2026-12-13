@@ -37,9 +37,11 @@ def main():
     n = config['trials']
     all_raw = {}
     checkpoints_checked = 0
-    for name,(means,policies,horizon) in expected.items():
-        meta = json.loads(Path(f'results/{name}_metadata.json').read_text(encoding='utf-8'))
+    for name in [*expected, 'hoeffding']:
+        meta = json.loads(Path(f'results/metadata/{name}_metadata.json').read_text(encoding='utf-8'))
+        assert meta['experiment']==name, f'{name}: experiment name mismatch'
         assert meta['config']==config, f'{name}: default configuration mismatch'
+    for name,(means,policies,horizon) in expected.items():
         raw = read_csv(f'results/data/{name}_trials.csv')
         all_raw[name] = raw
         curves = read_csv(f'results/data/{name}_curves.csv')
@@ -147,11 +149,11 @@ def main():
         for suffix in ['png','pdf']:
             path = Path(f'results/figures/{name}.{suffix}')
             assert path.stat().st_size>1000
-    for document in [Path('README.md'),Path('report/report.md')]:
+    for document in [Path('README.md'), *Path('report').glob('*.md'), *Path('results').glob('*.md')]:
         text = document.read_text(encoding='utf-8')
         for target in re.findall(r'\]\(([^)]+)\)',text):
             if not target.startswith(('http://','https://','#')):
-                assert (document.parent/target).is_file(), f'broken link: {document}: {target}'
+                assert (document.parent/target.split('#')[0]).exists(), f'broken link: {document}: {target}'
     subprocess.run([sys.executable,'-m','tools.build_report','--check'],check=True)
     subprocess.run([sys.executable,'-m','tools.build_submission','--check'],check=True)
     # Environment metadata deliberately varies across operating systems and

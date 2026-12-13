@@ -12,7 +12,10 @@ def main():
     parser.add_argument('--results', type=Path, default=Path('results'))
     args = parser.parse_args()
     data, figures = args.results/'data', args.results/'figures'
-    config = json.loads((args.results/'scaling_metadata.json').read_text(encoding='utf-8'))['config']
+    path = args.results / 'metadata' / 'scaling_metadata.json'
+    if not path.exists():  # Older saved runs stored metadata next to data/ and figures/.
+        path = args.results / 'scaling_metadata.json'
+    config = json.loads(path.read_text(encoding='utf-8'))['config']
     comparison(data,figures)
     epsilon(data,figures)
     gaps(data,figures)

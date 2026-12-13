@@ -26,13 +26,14 @@ def arguments(description):
 
 
 def metadata(args, config, name):
-    args.output.mkdir(parents=True, exist_ok=True)
+    directory = args.output / 'metadata'
+    directory.mkdir(parents=True, exist_ok=True)
     payload = {"experiment":name, "config":config, "python":sys.version.split()[0],
         "numpy":np.__version__, "matplotlib":matplotlib.__version__,
         "platform":platform.system(), "rng":"PCG64; SHA256-keyed SeedSequence",
         "curve_intervals":"mean +/- 1.96 across-trial standard errors; pointwise",
         "frequency_window":1000}
-    (args.output/f"{name}_metadata.json").write_text(
+    (directory / f"{name}_metadata.json").write_text(
         json.dumps(payload, indent=2)+"\n", encoding="utf-8")
 
 
