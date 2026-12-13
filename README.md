@@ -71,9 +71,6 @@ The earlier baseline study has separate trial streams and experiment numbers. Us
 - W. Hoeffding (1963). [Probability inequalities for sums of bounded random variables](https://doi.org/10.1080/01621459.1963.10500830).
 - P. Auer, N. Cesa-Bianchi and P. Fischer (2002). [Finite-time analysis of the multiarmed bandit problem](https://doi.org/10.1023/A:1013689704352).
 
-The discussion of low reward probabilities also points to two alternatives for future comparison. The experiments here do not evaluate either method.
-
-- J.-Y. Audibert, R. Munos and C. Szepesvári (2009). [Exploration–exploitation tradeoff using variance estimates in multi-armed bandits](https://doi.org/10.1016/j.tcs.2009.01.016).
-- A. Garivier and O. Cappé (2011). [The KL-UCB algorithm for bounded stochastic bandits and beyond](https://proceedings.mlr.press/v19/garivier11a.html).
+The analysis assumes independent Bernoulli rewards with fixed success probabilities and immediate feedback. An open question for this study is whether using estimated reward variance to guide exploration would reduce suboptimal pulls when rewards are rare.
 
 [MIT license](LICENSE)
