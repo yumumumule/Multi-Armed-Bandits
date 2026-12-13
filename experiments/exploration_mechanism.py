@@ -9,6 +9,9 @@ def settings(config):
     yield 'mechanism_wide', config['means'], policies
     yield 'mechanism_clustered', study['clustered_means'], [*policies, 'balanced']
     yield 'mechanism_validation', config['means'], ['decay_25_1', 'decay_50_1', 'ucb1']
+    # A fresh stream checks the original boundary choice against nearby alternatives.
+    yield 'mechanism_clustered_validation', study['clustered_means'], [
+        'decay_50_1', 'decay_100_1', 'decay_200_1', 'decay_400_1', 'ucb1']
 
 
 def main():

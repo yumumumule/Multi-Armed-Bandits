@@ -29,6 +29,22 @@ def mean_ci(values):
     return dict(mean=mean, se=se, ci_low=mean - 1.96 * se, ci_high=mean + 1.96 * se)
 
 
+def paired_pilot(clustered, policy, horizon=5000, reference='ucb1'):
+    """Match each clustered pilot to a reference policy on the same reward streams."""
+    def indexed(name):
+        rows = clustered[name, horizon]
+        trials = {int(r['trial']): r for r in rows}
+        if not rows or len(trials) != len(rows):
+            raise ValueError(f'Missing or duplicate trials for {name}')
+        return trials
+
+    left, right = indexed(policy), indexed(reference)
+    if left.keys() != right.keys():
+        raise ValueError(f'Unmatched clustered trials for {policy} and {reference}')
+    return {key: np.array([float(left[i][key]) - float(right[i][key]) for i in sorted(left)])
+            for key in ('pseudo_regret', 'recommendation_regret', 'recommendation_error')}
+
+
 def wilson_interval(successes, total):
     z = 1.959963984540054
     p = successes / total

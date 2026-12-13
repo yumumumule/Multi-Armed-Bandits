@@ -4,7 +4,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from .simulation import mean_ci, read_csv
+from .simulation import mean_ci, read_csv, paired_pilot
 
 COLORS = {"random":"#666666", "ucb1":"#0072B2", "epsilon_0.1":"#D55E00",
           "epsilon_0.01":"#009E73", "epsilon_0.05":"#CC79A7",
@@ -164,27 +164,32 @@ def exploration_mechanism(data, figures, config):
     style()
     scales = config['mechanism']['inverse_time_scales']
     horizon = config['horizon']
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.35), layout='constrained', sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.45), layout='constrained')
     for ax, name, title in zip(axes, ('wide', 'clustered'), ('Widely spaced means', 'Clustered means')):
         rows = [r for r in read_csv(Path(data) / f'mechanism_{name}_trials.csv') if int(r['t']) == horizon]
         groups = [[r for r in rows if r['policy'] == f'decay_{c}_1'] for c in scales]
-        direct = [np.mean([float(r['exploration_regret']) for r in group]) for group in groups]
+        direct = np.array([np.mean([float(r['exploration_regret']) for r in group]) for group in groups])
         exploit = [np.mean([float(r['exploitation_regret']) for r in group]) for group in groups]
         total = [mean_ci([float(r['pseudo_regret']) for r in group]) for group in groups]
         x = np.arange(len(scales))
-        ax.bar(x, direct, color='#0072B2', label='Direct exploration cost')
-        ax.bar(x, exploit, bottom=direct, color='#E69F00', label='Exploitation error')
+        means = np.asarray(config['means'] if name == 'wide' else config['mechanism']['clustered_means'])
+        initial = (means.max() - means).sum()
+        ax.bar(x, initial, color='#888888', label='Initialization')
+        ax.bar(x, direct, bottom=initial, color='#0072B2', label='Direct exploration cost')
+        ax.bar(x, exploit, bottom=initial+direct, color='#E69F00', label='Exploitation error')
         ax.errorbar(x, [r['mean'] for r in total], yerr=[1.96*r['se'] for r in total],
                     fmt='o', ms=2.5, color='#222222', capsize=3, label='Total (95% CI)')
         ax.set(xticks=x, xticklabels=scales, title=title, xlabel='Coefficient $c$ in $\\min(1,c/t)$')
+        ax.tick_params(axis='x', labelsize=8.5)
     axes[0].set_ylabel('Mean pseudo-regret')
     handles, labels = axes[1].get_legend_handles_labels()
-    fig.legend(handles, labels, loc='outside lower center', ncol=3, fontsize=8.5)
+    fig.legend(handles, labels, loc='outside lower center', ncol=4, fontsize=8.5,
+               handlelength=1.25, handletextpad=.5, columnspacing=1.2)
     save(fig, figures, 'exploration_mechanism')
 
 
 def deployment_tradeoff(data, figures, config):
-    """Plot policy trade-offs using the saved clustered-bandit checkpoint."""
+    """Plot the selection grid and independently validated paired deployment losses."""
     style()
     horizon = config['horizon']
     groups = {}
@@ -193,7 +198,6 @@ def deployment_tradeoff(data, figures, config):
             groups.setdefault(row['policy'], []).append(row)
     names = list(groups)
     pilot = [np.array([float(r['pseudo_regret']) for r in groups[name]]) for name in names]
-    recommendation = [np.array([float(r['recommendation_regret']) for r in groups[name]]) for name in names]
     means = np.array([values.mean() for values in pilot])
     errors = np.array([100*np.mean([float(r['recommendation_error']) for r in groups[name]]) for name in names])
     frontier = [i for i in np.argsort(means) if not np.any(
@@ -202,10 +206,11 @@ def deployment_tradeoff(data, figures, config):
     fig, (left, right) = plt.subplots(1, 2, figsize=(7.0, 2.55), layout='constrained')
     left.scatter(means, errors, color='#878787', s=17)
     left.plot(means[frontier], errors[frontier], '--', color='#555555', lw=1)
-    options = [('decay_100_1', '$c=100$', '#009E73', (5, -20)),
-               ('epsilon_0.1', 'Fixed 0.10', '#D55E00', (4, 5)),
-               ('ucb1', 'UCB1', '#0072B2', (-36, 11)),
-               ('balanced', 'Balanced', '#7851A9', (-42, 6))]
+    options = [('decay_100_1', '$c=100$', '#009E73', (1, 5)),
+               ('decay_200_1', '$c=200$', '#D55E00', (10, -2)),
+               ('decay_400_1', '$c=400$', '#7851A9', (8, 2)),
+               ('ucb1', 'UCB1', '#0072B2', (-16, 8)),
+               ('balanced', 'Balanced', '#555555', (-42, 6))]
     for name, title, color, offset in options:
         if name in groups:
             i = names.index(name)
@@ -213,26 +218,19 @@ def deployment_tradeoff(data, figures, config):
             left.annotate(title, (means[i], errors[i]), xytext=offset, textcoords='offset points', fontsize=8)
     left.set(xlabel=f'Mean pilot loss at $T={horizon:,}$', ylabel='Recommendation error (%)')
 
+    validation = {}
+    for row in read_csv(Path(data) / 'mechanism_clustered_validation_trials.csv'):
+        if int(row['t']) == horizon:
+            validation.setdefault((row['policy'], horizon), []).append(row)
     future = np.linspace(0, 50000, 201)
-    for name, title, color, _ in (options[0], options[2], options[3]):
-        if name in groups:
-            i = names.index(name)
-            losses = pilot[i] + future[:, None]*recommendation[i]
-            mean = losses.mean(axis=1)
-            margin = 1.96*losses.std(axis=1, ddof=1)/np.sqrt(losses.shape[1])
-            right.plot(future/1000, mean, color=color, label=title, lw=1.7)
-            right.fill_between(future/1000, mean-margin, mean+margin, color=color, alpha=.16)
-    if 'decay_100_1' in groups and 'ucb1' in groups:
-        i, j = names.index('decay_100_1'), names.index('ucb1')
-        slope = recommendation[i].mean() - recommendation[j].mean()
-        if slope:
-            crossing = (means[j] - means[i])/slope
-            if 0 < crossing < future[-1]:
-                position = crossing/1000
-                right.axvline(position, color='#767676', ls=':', lw=1)
-                right.text(position+1.0, .14, f'{position:.1f}k', transform=right.get_xaxis_transform(),
-                           fontsize=8, color='#555555')
-    right.set(xlabel='Deployment decisions $H$ (thousands)', ylabel='Mean pilot + deployment loss')
-    if right.lines:
-        right.legend(loc='upper left', fontsize=8)
+    right.axhline(0, color='#383838', ls='--', lw=1.1)
+    for name, title, color, _ in options[:3]:
+        delta = paired_pilot(validation, name, horizon)
+        losses = delta['pseudo_regret'] + future[:, None]*delta['recommendation_regret']
+        mean = losses.mean(axis=1)
+        margin = 1.96*losses.std(axis=1, ddof=1)/np.sqrt(losses.shape[1])
+        right.plot(future/1000, mean, color=color, label=title, lw=1.7)
+        right.fill_between(future/1000, mean-margin, mean+margin, color=color, alpha=.15)
+    right.set(xlabel='Deployment rounds $H$ (thousands)', ylabel='Mean loss minus UCB1')
+    right.legend(loc='upper left', fontsize=8.5)
     save(fig, figures, 'deployment_tradeoff')

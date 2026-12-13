@@ -18,7 +18,7 @@ How much reward should a learner give up to explore? We compare fixed and dimini
 
 ![Trade-off between pilot regret, error probability, and expected loss during deployment](results/figures/deployment_tradeoff.png)
 
-In the clustered five-arm experiment, UCB1 incurred more regret during learning than the best observed inverse-time schedule. Its lower simple regret made the extra exploration worthwhile for a large deployment. The crossover shown here is an estimate for these two policies and these means.
+In the clustered pilot, c = 100 had the lowest mean regret on the expanded grid (left). In [300 independent validation trials](report/README.md#experiment-3), c = 200 and 400 both reduced mean loss relative to UCB1 at 10,000 deployment rounds. At 50,000 rounds, both paired intervals included zero. Shaded bands on the right are pointwise 95% intervals for each schedule minus UCB1.
 
 ## Run and verify
 

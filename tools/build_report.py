@@ -3,7 +3,7 @@ import argparse
 import re
 from pathlib import Path
 import numpy as np
-from src.simulation import read_csv, mean_ci, wilson_interval, write_csv
+from src.simulation import paired_pilot, read_csv, mean_ci, wilson_interval, write_csv
 from tools.build_submission import groups, metric as values_for
 
 
@@ -69,14 +69,14 @@ def study_tables(data, check):
         rows.append(cells)
     publish('gaps', ['Means', 'Fixed 0.10', 'min(1, 50/t)', '1/√t', 'UCB1'], rows)
 
-    for setting in ('wide', 'validation', 'clustered'):
+    for setting in ('wide', 'validation', 'clustered', 'clustered_validation'):
         rows = []
         for (policy, t), sample in groups(data / f'mechanism_{setting}_trials.csv').items():
             if t != 5000:
                 continue
             loss = values_for(sample, 'pseudo_regret')
             cells = [policy_label(policy), interval(loss, 1)]
-            if setting == 'clustered':
+            if setting.startswith('clustered'):
                 error = values_for(sample, 'recommendation_error').mean()
                 simple = values_for(sample, 'recommendation_regret').mean()
                 cells.extend([f'{error:.1%}', f'{simple:.5f}'])
@@ -85,9 +85,24 @@ def study_tables(data, check):
                 lo, hi = wilson_interval(count, len(loss))
                 cells.extend([f'{count}/{len(loss)}', f'[{lo:.1%}, {hi:.1%}]'])
             rows.append(cells)
-        metrics = (['Error rate', 'Simple regret'] if setting == 'clustered'
+        metrics = (['Error rate', 'Simple regret'] if setting.startswith('clustered')
                    else ['G > 200', 'Wilson 95% CI'])
         publish(setting, ['Policy', 'Mean loss [95% CI]', *metrics], rows)
+
+    validation = groups(data / 'mechanism_clustered_validation_trials.csv')
+    rows = []
+    for policy, t in validation:
+        if t != 5000 or policy == 'ucb1':
+            continue
+        paired = paired_pilot(validation, policy)
+        cells = [interval(paired['pseudo_regret'] + h * paired['recommendation_regret'], 1)
+                 for h in (10000, 20000, 50000)]
+        rows.append([policy_label(policy), *cells])
+    publish('deploy', ['Schedule minus UCB1', 'H = 10,000', 'H = 20,000', 'H = 50,000'], rows)
+    contrast = paired_pilot(validation, 'decay_200_1', reference='decay_100_1')
+    section(Path('report/README.md'), 'pilot_contrast',
+            'The paired difference in pilot loss (c = 200 minus c = 100) with its 95% CI is '
+            + interval(contrast['pseudo_regret']) + '.', check)
 
 
 def main():

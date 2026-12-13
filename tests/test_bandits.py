@@ -2,7 +2,7 @@ import unittest
 import numpy as np
 from src.bandit import BernoulliBandit
 from src.algorithms import EpsilonGreedy, UCB1, UniformRandom, make_policy, random_argmax
-from src.simulation import simulate, seed_sequence, mean_ci, wilson_interval
+from src.simulation import simulate, seed_sequence, mean_ci, paired_pilot, wilson_interval
 from experiments.hoeffding_verification import exact_probability
 
 
@@ -151,6 +151,26 @@ class SimulationTests(unittest.TestCase):
         for n in [10,50,100]:
             for d in [.05,.1,.2]:
                 self.assertLessEqual(exact_probability(n,.5,d),min(1,2*np.exp(-2*n*d*d))+1e-12)
+
+
+class DeploymentTests(unittest.TestCase):
+    @staticmethod
+    def trial(index, loss, gap):
+        return dict(trial=index, pseudo_regret=loss, recommendation_regret=gap,
+                    recommendation_error=float(gap > 0))
+
+    def test_pair_by_trial_before_projecting_loss(self):
+        groups = {('a', 20): [self.trial(0, 1, .02), self.trial(1, 2, 0)],
+                  ('b', 20): [self.trial(1, 3, .01), self.trial(0, 4, 0)]}
+        diff = paired_pilot(groups, 'a', horizon=20, reference='b')
+        np.testing.assert_allclose(diff['pseudo_regret'] + 100*diff['recommendation_regret'],
+                                   [-1, -2])
+
+    def test_duplicate_or_unmatched_trials(self):
+        row = self.trial(0, 1, .02)
+        for wrong in ([row, row], [self.trial(1, 2, 0)]):
+            with self.assertRaises(ValueError):
+                paired_pilot({('a', 5000): [row], ('ucb1', 5000): wrong}, 'a')
 
 
 if __name__ == '__main__':
