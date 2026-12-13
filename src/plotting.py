@@ -172,8 +172,8 @@ def exploration_mechanism(data, figures, config):
         exploit = [np.mean([float(r['exploitation_regret']) for r in group]) for group in groups]
         total = [mean_ci([float(r['pseudo_regret']) for r in group]) for group in groups]
         x = np.arange(len(scales))
-        ax.bar(x, direct, color='#0072B2', label='Uniform exploration')
-        ax.bar(x, exploit, bottom=direct, color='#E69F00', label='Greedy allocation')
+        ax.bar(x, direct, color='#0072B2', label='Direct exploration cost')
+        ax.bar(x, exploit, bottom=direct, color='#E69F00', label='Exploitation error')
         ax.errorbar(x, [r['mean'] for r in total], yerr=[1.96*r['se'] for r in total],
                     fmt='o', ms=2.5, color='#222222', capsize=3, label='Total (95% CI)')
         ax.set(xticks=x, xticklabels=scales, title=title, xlabel='Coefficient $c$ in $\\min(1,c/t)$')
