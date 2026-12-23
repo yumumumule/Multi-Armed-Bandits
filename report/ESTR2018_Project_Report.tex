@@ -1,0 +1,272 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=24mm,top=21mm,bottom=22mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,microtype,tabularx}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{5pt}
+\setlength{\belowcaptionskip}{1pt}
+\raggedbottom
+\graphicspath{{../results/figures/}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\best}{\mu^\star}
+\newcommand{\sched}[1]{\min(1,#1/t)}
+\input{numerical_results}
+\setlength{\abovedisplayskip}{6pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{6pt plus 1pt minus 1pt}
+\setlength{\intextsep}{8pt}
+\newcommand{\reporttitle}{Exploration and Exploitation in Multi-Armed Bandits}
+\newcommand{\subtitle}{From Probabilistic Guarantees to Practical Decisions}
+\hypersetup{pdftitle={\reporttitle},pdfsubject={\subtitle},pdfauthor={ZHAO Hanlin and ZHAO Yiqiao}}
+\begin{document}
+\begin{center}
+{\fontsize{16}{19}\selectfont\bfseries \reporttitle\par}
+\vspace{4pt}
+{\large\subtitle\par}
+\vspace{9pt}
+ZHAO Hanlin \qquad ZHAO Yiqiao\\[3pt]
+ESTR2018 Probability for Engineers \quad The Chinese University of Hong Kong
+\end{center}
+
+\begin{abstract}
+\normalsize
+When should we explore an uncertain arm instead of choosing the apparent leader? We compare three ways to explore when each arm has a fixed but unknown chance of reward. With unequal means, fixed $\epsilon$-greedy incurs linear regret for $\epsilon>0$. Diminishing $\epsilon$-greedy achieves sublinear regret if exploration probabilities tend to zero but sum to infinity. For each fixed bandit instance, UCB1 guarantees at most logarithmic growth in expected cumulative regret without prior knowledge of the reward gaps. On our five-arm instance with wide gaps, the bounds establish lower expected regret for UCB1 than for fixed $\epsilon=0.10$ only beyond about 39,400 rounds. At the horizons tested, the bounds help explain how gaps affect learning but leave key rankings open. In 300 trials per setting, light exploration worked well in short runs. With small gaps, longer deployment could justify extra exploration during the pilot.
+\end{abstract}
+
+\section{Introduction}
+Consider $K$ machines, each with an unknown probability of paying one unit on a pull. At each round we choose one machine, called an \emph{arm}, and observe only its reward. A few unlucky pulls can make the best arm appear inferior. If we always exploit the apparent leader, we may never collect enough evidence to correct that error. Exploring other arms provides information at the possible cost of immediate reward.
+
+We ask two questions. How can we use the probability of estimation error to bound the cost of learning? When do these guarantees help us choose a policy for a finite number of rounds? We compare fixed and diminishing $\epsilon$-greedy with UCB1, then examine how the choice changes when we limit large losses or care about the final recommendation.
+
+\section{Bernoulli bandits and measures of regret}
+Arm $i$ has an infinite sequence of independent Bernoulli rewards $Y_{i,1},Y_{i,2},\ldots$ with fixed, unknown success probability $\mu_i$. Sequences are independent across arms. In each of $T$ rounds, the policy chooses arm $A_t$ using past observations and independent randomization. The $n$th pull of arm $i$ reveals $X_t=Y_{i,n}$. We call $T$ the horizon.
+
+\textbf{Cumulative regret.} Let $\best=\max_i\mu_i$. The reward gap $\Delta_i=\best-\mu_i$ is the expected loss from one pull of arm $i$ relative to an optimal arm. For example, 100 pulls of the weaker arm in $(0.04,0.06)$ cost two units of expected reward. The sum of gaps along a run is its \emph{pseudo-regret} $G(T)$, hereafter called regret. Since $\E[X_t\mid\text{past},A_t]=\mu_{A_t}$, its expectation $R(T)$ measures the expected reward lost over $T$ rounds.
+\begin{equation}
+G(T)=\sum_{t=1}^T\Delta_{A_t},\qquad
+R(T)=\E[G(T)]=T\best-\E\!\left[\sum_{t=1}^T X_t\right].
+\label{eq:regret}
+\end{equation}
+We use $R(T)/T$ to measure loss per round and $\Prob(G(T)>B)$ to measure the risk of exceeding a budget $B$. In simulation, knowing the true means lets us separate allocation loss from random reward fluctuations.
+
+\textbf{Final recommendation.} The empirical mean $\widehat\mu_{i,n}=n^{-1}\sum_{j=1}^nY_{i,j}$ is defined for every $n\ge1$, whether or not the arm is pulled $n$ times. After $T$ rounds, we recommend an arm $\widehat A_T$ with the highest empirical mean, breaking ties uniformly. The probability $\Prob(\Delta_{\widehat A_T}>0)$ measures how often this choice is suboptimal. The \emph{simple regret} $S(T)=\E[\Delta_{\widehat A_T}]$ also measures how costly an error is.
+
+\textbf{Estimation error.} For a fixed sample size $n$ and $b>0$, Hoeffding's inequality~\cite[Theorem~2]{hoeffding} gives
+\[
+\Prob(\widehat\mu_{i,n}-\mu_i\ge b)\le e^{-2nb^2},
+\qquad \Prob(\mu_i-\widehat\mu_{i,n}\ge b)\le e^{-2nb^2}.
+\]
+Both bounds shrink with $n$. In a bandit, earlier rewards influence how often an arm is pulled. The proofs below account for this dependence by considering all possible sample sizes.
+
+\clearpage
+\section{How exploration controls regret}
+Each policy pulls every arm once in random order and breaks ties uniformly. Let $N_i(t)$ count pulls of $i$ before round $t$. A uniform draw costs $\bar\Delta=K^{-1}\sum_i\Delta_i$ on average. Write $\Delta_{\max}=\max_i\Delta_i$.
+
+\subsection{Fixed and diminishing $\epsilon$-greedy}
+After initialization, the policy explores with probability $\epsilon_t$ by drawing an arm uniformly, independently of the past. Otherwise it exploits by pulling $B_t$, an arm with the largest empirical mean. For $T\ge K$,
+\begin{equation}
+R(T)=\underbrace{\sum_i\Delta_i}_{\text{initialization}}+
+\underbrace{\bar\Delta\sum_{t=K+1}^T\epsilon_t}_{\text{direct exploration cost}}+
+\underbrace{\sum_{t=K+1}^T(1-\epsilon_t)\E[\Delta_{B_t}]}_{\text{exploitation error}}.
+\label{eq:decompose}
+\end{equation}
+For unequal means and fixed $\epsilon>0$, $\epsilon\bar\Delta(T-K)\le R(T)\le T\Delta_{\max}$. Thus $R(T)=\Theta(T)$, meaning that regret grows linearly with $T$. Can we explore less and still correct early mistakes?
+
+\textbf{Will exploration continue?} Suppose $\sum_{t>K}\epsilon_t=\infty$. For any arm $i$ and starting round $s>K$, independence and $1-x\le e^{-x}$ give
+\[
+\Prob(\text{no uniform draw of }i\text{ from }s\text{ to }u)
+=\prod_{t=s}^{u}(1-\epsilon_t/K)
+\le \exp\!\left(-\frac1K\sum_{t=s}^{u}\epsilon_t\right)\longrightarrow0.
+\]
+As $u\to\infty$, the sum diverges for every $s$. The event that exploration of $i$ stops is a countable union of these zero-probability events. Thus every arm is pulled infinitely often with probability one.
+
+\textbf{Will the greedy choice be optimal?} Fix an optimal arm and choose $0<b<\frac12\min_{\Delta_i>0}\Delta_i$. If all arms have at least $m$ pulls, a suboptimal leader requires underestimating this optimal arm or overestimating a suboptimal arm by at least $b$. Thus, for any integer $m\ge1$,
+\[
+\Prob(\Delta_{B_t}>0)\le
+\Prob\bigl(\min_i N_i(t)<m\bigr)+K\sum_{n=m}^{\infty}e^{-2nb^2}.
+\]
+We sum over $n\ge m$ and at most $K$ one-sided error events per $n$, each with probability at most $e^{-2nb^2}$ by Hoeffding. The second term is $Ke^{-2mb^2}/(1-e^{-2b^2})$. Choose $m$ large to make it small. For that fixed $m$, the first term vanishes as every pull count grows. Hence $\E[\Delta_{B_t}]\le\Delta_{\max}\Prob(\Delta_{B_t}>0)\to0$.
+
+The average exploitation loss also tends to zero because any fixed set of early rounds has vanishing weight. Dividing \eqref{eq:decompose} by $T$ gives $R(T)/T\to\epsilon\bar\Delta$ for fixed $\epsilon>0$. If $\epsilon_t\to0$ and $\sum_t\epsilon_t=\infty$, both average costs vanish, so $R(T)/T\to0$. This is sublinear regret, $R(T)=o(T)$.
+
+Both $\sched{c}$ ($c>0$) and $1/\sqrt t$ satisfy these conditions. Direct exploration costs grow as $\log T$ and $\sqrt T$, respectively. To bound total regret, Auer et al.~\cite[Theorem~3]{auer} use $c=aK/d^2$ with $a>5$ and a known lower bound $0<d<1$ on all positive gaps. Each suboptimal arm is then selected with probability $O(1/t)$, at most a constant times $1/t$ for large $t$. Summing gives $O(\log T)$ regret.
+
+\subsection{How UCB1 directs exploration}
+UCB1 pulls the arm with the largest upper confidence bound $U_i(t)=\widehat\mu_{i,N_i(t)}+b(t,N_i(t))$. Setting $e^{-2nb^2}=t^{-4}$ gives $b(t,n)=\sqrt{2\log t/n}$ with natural logarithms. More pulls shrink the bonus at fixed $t$. When an arm is skipped, $n$ stays fixed and its bonus grows with $t$.
+
+Fix an optimal arm $*$ and a suboptimal arm $i$. A failure occurs if we underestimate $*$ or overestimate $i$ by at least its bonus. Since counts depend on past rewards, we sum over $1\le n<t$ for both arms. Choosing $t^{-4}$ keeps the resulting bound $2(t-1)t^{-4}\le2t^{-3}$ summable over rounds. Without failure, once $2b(t,N_i(t))\le\Delta_i$,
+\[
+ U_i(t)<\mu_i+2b(t,N_i(t))\le\best<U_*(t).
+\]
+Thus $i$ cannot win. Solving $2b\le\Delta_i$ gives $N_i(t)\ge8\log t/\Delta_i^2$. Since $\log t\le\log T$, a single threshold $\lceil8\log T/\Delta_i^2\rceil$ works for every $t\le T$. Rounding up adds less than one pull. Beyond this count, failures contribute at most $2\sum_{t\ge1}t^{-2}=\pi^2/3$ expected pulls since $t^{-3}\le t^{-2}$. Weighting each count by its gap gives~\cite[Theorem~1]{auer}
+\begin{equation}
+ R(T)\le 8\log T\sum_{\Delta_i>0}\frac1{\Delta_i}+C\sum_{\Delta_i>0}\Delta_i,\qquad C=1+\pi^2/3 .
+\label{eq:ucb}
+\end{equation}
+
+\clearpage
+\section{Experimental design}
+Only the simulator knows the true means. Each policy sees rewards from its chosen arms alone.
+
+\textbf{Exp.~1. Time horizon.} On the \emph{wide} instance $(0.20,0.35,0.50,0.65,0.80)$, we measure regret at eight checkpoints from 100 to 20,000 rounds. We compare uniform sampling, fixed $\epsilon=0.05$ and $0.10$, three diminishing schedules ($1/t$, $\sched{50}$, $1/\sqrt t$), and UCB1.
+
+\textbf{Exp.~2. Reward gaps and variance.} For two arms with midpoint 0.50, we vary the gap $\Delta=|\mu_1-\mu_2|$ over 0.02, 0.10, 0.30, and 0.60 at $T=5000$. Comparing $(0.49,0.51)$ with $(0.04,0.06)$ holds the gap fixed while changing the Bernoulli variances.
+
+\textbf{Exp.~3. Exploration cost, risk, and recommendation.} We use fresh trials on the wide instance and add a \emph{clustered} instance $(0.62,0.64,0.66,0.68,0.70)$. Runs last 5,000 rounds with a checkpoint at 100. We compare $\sched{c}$ for $c=1,5,10,25,50,100$ with $1/\sqrt t$, UCB1 and fixed $\epsilon\in\{0.01,0.05,0.10\}$. The cluster also includes balanced sampling (1,000 pulls per arm). Because $c=100$ gave the lowest clustered regret, we extended both grids to 200 and 400 and used independent trials to check selected policies.
+
+\textbf{Paired comparisons.} Each setting has 300 independent trials. Within a trial, policies randomize independently but receive the same reward on the $n$th pull of each arm. We compare policies by averaging within-trial differences. Approximate 95\% confidence intervals (CIs) use $\pm1.96$ standard errors across trials for each mean or paired difference. Checkpoints from the same runs are dependent. We average recommendation outcomes over tied leaders. Code, seed 2018, and trial data are available in our repository~\cite{repo}.
+
+\section{Results and practical decisions}
+\subsection{How does the horizon affect the choice of policy?}
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.94\linewidth]{exploration_schedules.pdf}
+\caption{Exp.~1. At $T=100$, $1/t$ and fixed $\epsilon=0.05$ had the two lowest mean regrets. By $T=20{,}000$, $\sched{50}$ and $1/\sqrt t$ had overtaken both. Axes are logarithmic. Shading shows pointwise 95\% CIs. Uniform random sampling, omitted for scale, has $R(T)=0.30T$.}
+\label{fig:horizons}
+\end{figure}
+
+\textbf{Short horizons.} At $T=100$ (Figure~\ref{fig:horizons}), mean regret was 8.6 for $1/t$, 8.8 for fixed $\epsilon=0.05$, and 10.7 for $1/\sqrt t$, versus 18.5 for UCB1 and 25.7 for $\sched{50}$. The latter explores uniformly in rounds 6--50, leaving little time to benefit from the extra samples.
+
+In Exp.~3, fixed $\epsilon=0.01$ and 0.05 averaged 9.5 and 9.6 at $T=100$. The change from 8.8 to 9.6 reflects fresh trials on the same wide instance. Fixed $\epsilon=0.05$ saved 9.0 units relative to UCB1 (95\% CI $[8.0,9.9]$) but raised recommendation error by 15.5 percentage points (CI $[10.4,20.6]$). Light exploration suits a short promotion if the campaign ends with the test.
+
+\textbf{Longer horizons.} At $T=20{,}000$, $\sched{50}$ and $1/\sqrt t$ lost 0.53 and 0.59 units per 100 pulls, versus 1.07 for UCB1. Fixed $\epsilon=0.10$ lost 3.10, close to its limit $100\epsilon\bar\Delta=3.00$. Yet $1/t$ incurred 660.8 cumulative regret, exceeding 619.4 for fixed $\epsilon=0.10$. Why was a policy with sublinear regret still so costly?
+
+\clearpage
+\subsection{Why early estimation errors persist}
+Equation~\eqref{eq:decompose} separates the cost of uniform draws from the loss due to incorrect rankings. Exp.~1 tested only $c=1$ and $50$ in $\sched{c}$. Figure~\ref{fig:components} compares eight coefficients in Exp.~3.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{exploration_mechanism.pdf}
+\caption{Exp.~3 at $T=5000$. Mean regret fell and then rose in both grids. It was lowest at $c=25$ for wide gaps and $c=100$ for clustered means. The panels use different vertical scales.}
+\label{fig:components}
+\end{figure}
+
+\textbf{The cost of too little exploration.} In the wide instance, raising $c$ from 1 to 50 increased mean exploration cost from 2.1 to 82.2, but reduced mean exploitation error from 190.5 to 3.4. Although $1/t$ guarantees infinitely many exploratory pulls in the limit, by round 5,000 it gives only $\sum_{t=6}^{5000}1/t\approx6.81$ expected uniform draws across five arms after initialization.
+
+After round 100, the optimal arm's empirical mean was strictly below the leader's in 81 of 300 trials with $c=1$. Later exploitation loss averaged 681.6 in these trials and 0.05 in the other 219. With $c=50$, the optimal arm trailed in 44 trials. The corresponding losses were 16.4 and 0.57. More exploration gave the policy more chances to correct early errors.
+
+\textbf{Why the choice of $c$ changes.} A uniform draw costs 0.30 on average for wide gaps and 0.04 in the cluster. Raising $c$ from 25 to 50 increased mean regret by 20.9 on the wide instance (paired 95\% CI $[10.3,31.5]$) but reduced it by 8.4 in the cluster (CI $[3.0,13.8]$). Clustered regret rose from 66.8 at $c=100$ to 71.0 and 84.5 at 200 and 400. In 300 fresh trials, however, the paired difference in regret ($c=200$ minus $c=100$) was $\PilotContrast$ (95\% CI). The data do not establish a unique optimum.
+
+Without prior data, the best $c$ is unknown. With $d=0.02$, Section~3.1 gives $c=75{,}000$ for $a=6$ and $K=5$, forcing uniform exploration throughout the pilot. UCB1 needs no prior gap estimate.
+
+\begin{table}[!ht]
+\centering
+\caption{Exp.~3. Selected policies on the wide instance at $T=5000$. The last two columns give the number of trials with $G>200$ and a 95\% Wilson confidence interval for that probability.}
+\label{tab:budget}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Policy & Mean $G$ [95\% CI] & 95th percentile & $G>200$ trials & Wilson interval \\
+\midrule
+\RiskRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{A limit on large losses.} Suppose a platform wants $\Prob(G(5000)>200)\le5\%$. We screen policies by requiring the upper endpoint of a 95\% Wilson interval to be at most 5\%. For observed frequency $\hat p$, the interval consists of probabilities $p$ satisfying $|\hat p-p|\le1.96\sqrt{p(1-p)/300}$.
+
+Choosing the lowest mean in Table~\ref{tab:budget} may favor $c=25$ by chance. In 300 fresh trials on the wide instance it still had the lowest mean (65.3) but failed the screen by one trial. Eight exceedances gave an upper endpoint of 5.2\%, versus 4.7\% for seven. Both $c=50$ and UCB1 passed with 3/300 (upper endpoint 2.9\%). Their means were 89.7 and 147.8, respectively. Realized losses also depend on reward noise.
+
+\clearpage
+\subsection{Reward gaps, variance, and the limits of the bounds}
+Two arms with similar means are hard to rank, yet each suboptimal pull costs little. Suppose each arm is pulled exactly $n$ times. If the suboptimal arm ties or leads, the optimal mean must be underestimated or the inferior mean overestimated by at least $\Delta/2$. Adding the two Hoeffding bounds gives
+\[
+\Prob(\text{suboptimal arm ties or leads})\le 2e^{-n\Delta^2/2}.
+\]
+At $\Delta=0.02$, reducing this bound to 5\% requires $\lceil 2\log(40)/\Delta^2\rceil=18{,}445$ pulls per arm, beyond the entire horizon. This is a sufficient condition. For example, at $\mu=0.50$ and $n=100$, the exact binomial probability of an absolute error of at least 0.10 is 0.05689, while Hoeffding gives 0.27067.
+
+\begin{table}[!ht]
+\centering
+\caption{Exp.~2. Each cell reports mean regret at $T=5000$ and the percentage of optimal pulls in the last 1,000 rounds. The first four rows vary the gap. The first and last hold it fixed.}
+\label{tab:gaps}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Arm means & Gap & Fixed $0.10$ & $\sched{50}$ & $1/\sqrt t$ & UCB1 \\
+\midrule
+\GapRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Why regret peaks at an intermediate gap.} In Table~\ref{tab:gaps}'s first four rows, UCB1 averaged 1,900, 654, 132, and 39 suboptimal pulls. At first the higher cost per mistake outweighed the drop in mistakes. Larger gaps then made the arms much easier to distinguish. Regret rose from 38.0 to 65.4, then fell to 39.6 and 23.6. Relative to UCB1, $\sched{50}$ saved 11.5 units at gap 0.02 but lost an extra 60.8 at gap 0.60.
+
+Even if every pull is suboptimal, regret is at most $T\Delta$. For larger gaps the leading term in \eqref{eq:ucb} falls as $8\log T/\Delta$. They balance at $\Delta=\sqrt{8\log T/T}\approx0.117$, giving only a rough scale for the peak.
+
+\textbf{Why the reward level matters.} At gap 0.02, shifting the means from $(0.49,0.51)$ to $(0.04,0.06)$ reduces the variance of the difference between empirical means. For $n$ fixed pulls per arm, adding the variances $\mu_i(1-\mu_i)/n$ gives $0.4998/n$ and $0.0948/n$, respectively. With $\sched{50}$, the recent optimal pull fraction rose from 77.7\% to 90.1\%. UCB1's bonus depends only on time and count, so it remains 0.083 for $t=5000$, $n=2500$ in both instances.
+
+For ads with click probabilities 0.04 and 0.06, both policies lost fewer than 40 expected clicks. Yet UCB1 showed the inferior ad 38.3\% of the time versus 15.5\% for $\sched{50}$. A follow-up study could test whether using estimated reward variance to guide exploration reduces exposure to the inferior ad without increasing recommendation error.
+
+\textbf{How informative are the bounds?} Let $q=K-1$ be the maximum number of suboptimal arms. Gaps up to $\eta>0$ cost at most $T\eta$ in total. By the per-arm pull bound leading to \eqref{eq:ucb} and $\Delta_i\le1$, each larger gap contributes at most $8\log T/\eta+C$. Balancing the first two terms gives
+\[
+ R(T)\le T\eta+8q\log T/\eta+Cq
+ =2\sqrt{8qT\log T}+Cq
+ \quad\text{at}\quad\eta=\sqrt{8q\log T/T}.
+\]
+For two arms this recovers the scale above. At $T=5000$, \eqref{eq:ucb} gives 953 for the wide instance, 6.4 times UCB1's Exp.~3 mean of 148.9. For the cluster it gives 7,099 versus 142.1. Even the gap-independent bound of 2,352 exceeds the cap $T\Delta_{\max}=400$.
+
+On the wide instance, the upper bound in \eqref{eq:ucb} falls below the direct exploration cost $0.03(T-5)$ of fixed $\epsilon=0.10$ at about 39,400 rounds. The simulated means already favor UCB1 at 20,000. The threshold tells us when the bounds alone certify that ordering.
+
+\subsection{From cumulative regret to the final recommendation}
+If we deploy $\widehat A_T$ for $H$ more rounds with unchanged means, each extra pull costs $\Delta_{\widehat A_T}$ in expectation given the recommendation. Averaging over pilots gives $L(H)=R(T)+H S(T)$. Higher pilot regret pays off only if the final choice has lower simple regret.
+
+Balanced sampling costs $T\bar\Delta$ and gives each arm $n=T/K$ pulls. A recommended arm must at least tie the best arm's empirical mean. Weighting the error bounds in Section~5.3 by each gap gives $S(Kn)\le\sum_{\Delta_i>0}2\Delta_i e^{-n\Delta_i^2/2}$. For the cluster at $n=1000$, this gives 0.0951, about 21 times the observed 0.00447 and even above $\Delta_{\max}=0.08$.
+
+\clearpage
+\setlength{\intextsep}{5pt}
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.87\linewidth]{deployment_tradeoff.pdf}
+\caption{Clustered arms. Left, pilot regret and recommendation error on the expanded grid. Right, paired differences in $L(H)$ on fresh trials with pointwise 95\% CIs. Negative values favor the schedule.}
+\label{fig:deployment}
+\end{figure}
+
+\textbf{Balanced sampling.} UCB1 cut pilot regret by 29\% (142.1 vs.\ 200) with comparable error rates (17.0\% vs.\ 19.3\%, Figure~\ref{fig:deployment}). Paired differences (balanced minus UCB1) were $\BalancedErrorPP$ percentage points for error and $\BalancedSimple$ for simple regret. Both 95\% CIs include zero.
+
+\textbf{Deployment.} Suppose a platform tests five designs for 5,000 rounds. In the initial trials, UCB1 cost 75.29 more than $c=100$ but lowered simple regret from 0.00800 to 0.00373. The estimated break-even point $75.29/0.00427\approx17{,}600$ is specific to this pair and sample.
+
+We retested UCB1 and $c=50,100,200,400$ on the 300 fresh clustered trials. At $H=10{,}000$, $c=200$ and 400 saved 50.8 and 48.1 units relative to UCB1. At $H=50{,}000$, UCB1 saved 182.0 units over $c=100$ (95\% CI $[102.2,261.8]$), but its advantage over $c=400$ was uncertain (5.2, CI $[-45.9,56.4]$).
+
+\section{Conclusion}
+\begin{table}[!ht]
+\centering
+\caption{Policy choices in the experiments. Here $c$ is the coefficient in $\epsilon_t=\sched{c}$.}
+\label{tab:guide}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.29\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Setting & Objective & What the results favor \\
+\midrule
+Wide gaps, $T=100$ & Minimize $R(T)$ & $c=1$ or fixed $\epsilon=0.05$.\\
+Stable traffic, $T=20{,}000$ & Minimize $R(T)/T$ & $c=50$ or $1/\sqrt t$ in Exp.~1.\\
+Wide instance, $T=5000$ & $\Prob(G>200)\le5\%$ & $c=50$ passed with lower regret than UCB1.\\
+Rare clicks (4\% vs.\ 6\%) & Suboptimal pull rate & $c=50$ in this two-arm instance.\\
+Clustered pilot, then rollout & Minimize $R(T)+HS(T)$ & At $H=10{,}000$, $c=200$ or 400 over UCB1.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+For unequal means, fixed $\epsilon>0$ incurs linear regret, while both diminishing schedules give $o(T)$. For each fixed instance, UCB1 guarantees $O(\log T)$ expected regret without knowing the gaps. The logarithmic guarantee for $\sched{c}$ needs a known gap lower bound.
+
+Our bounds cannot rank UCB1 against the uncalibrated $c=50$ schedule. At $T=5000$ the gap scale of about 0.12 is consistent with UCB1's largest observed two-arm regret at gap 0.10. Equation~\eqref{eq:decompose} shows how persistent errors can outweigh savings from less exploration.
+
+Our analysis assumes independent Bernoulli rewards, fixed reward probabilities and immediate feedback. Changing preferences can make old estimates unreliable. Delayed feedback leaves fewer observed rewards for the next decision. Within the model, policy choice depends on the horizon, tolerance for large losses and value of the final recommendation.
+
+\begingroup
+\small
+\setlength{\parskip}{0pt}
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1pt}
+\bibitem{hoeffding} W. Hoeffding.
+\href{https://doi.org/10.1080/01621459.1963.10500830}{Probability inequalities for sums of bounded random variables}.
+\emph{Journal of the American Statistical Association}, 58(301), 13--30, 1963.
+\bibitem{auer} P. Auer, N. Cesa-Bianchi, and P. Fischer.
+\href{https://doi.org/10.1023/A:1013689704352}{Finite-time analysis of the multiarmed bandit problem}.
+\emph{Machine Learning}, 47(2--3), 235--256, 2002.
+\bibitem{repo} H. Zhao and Y. Zhao. Simulation code and data, 2026. GitHub, \href{https://github.com/yumumumule/Multi-Armed-Bandits/tree/f6959e204b6fdb39c3a3ad10a13eb1d59cb161d0}{commit \texttt{f6959e2}}.\\
+\url{https://github.com/yumumumule/Multi-Armed-Bandits}
+\end{thebibliography}
+\endgroup
+\end{document}
